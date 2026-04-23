@@ -33,12 +33,16 @@ Options:
     --dry-run, -n       Only print commands instead of executing
     --verbose, -v       Print commands while executing
     --flist             Regenerate flist (croc.f)
-    --build             Build croc_soc Verilator binary
+    --build             Build croc_soc Verilator binary (RTL)
+    --gate-level        Build croc_soc Verilator binary (gate-level, uses yosys/out/croc_yosys.v)
     --run BINARY        Run binary in Verilator
 
 Example:
     # Build and run RTL simulation with given binary
     ./run_verilator.sh --build --run ../sw/bin/helloworld.hex
+
+    # Build and run gate-level simulation with given binary
+    ./run_verilator.sh --gate-level --run ../sw/bin/helloworld.hex
 
 EOF
     exit 0
@@ -79,6 +83,35 @@ build_verilator() {
         --top tb_croc_soc \
         -f croc.f 2>&1 | \
         tee ${PROJ_NAME}_build.log"
+}
+
+
+build_verilator_gate() {
+    run_cmd "echo [INFO][Verilator] Build Verilator gate-level"
+    run_cmd "verilator \
+        -Wno-fatal \
+        -Wno-style \
+        -Wno-BLKANDNBLK \
+        -Wno-WIDTHEXPAND \
+        -Wno-WIDTHTRUNC \
+        -Wno-WIDTHCONCAT \
+        -Wno-ASCRANGE \
+        -Wno-CELLDEFINE \
+        --binary \
+        -j 0 \
+        --timing \
+        --autoflush \
+        --trace-fst \
+        --trace-threads 2 \
+        --trace-structs \
+        --unroll-count 1 \
+        --unroll-stmts 1 \
+        --x-assign fast \
+        --x-initial fast \
+        -O3 \
+        --top tb_croc_soc \
+        -f gate.f 2>&1 | \
+        tee ${PROJ_NAME}_gate_build.log"
 }
 
 
@@ -142,6 +175,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --build)
             build_verilator
+            shift
+            ;;
+        --gate-level)
+            build_verilator_gate
             shift
             ;;
         --run)

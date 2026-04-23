@@ -54,6 +54,15 @@ repair_tie_fanout $tieLoPin
 utl::report "Remove buffers"
 remove_buffers
 
+utl::report "Workaround: set dont_touch on SRAM output nets (IHP PDK bug: max_cap in Farads instead of pF)"
+set sram_cells [get_cells -filter "ref_name =~ RM_IHPSG13*"]
+if {[llength $sram_cells] > 0} {
+    set sram_out_nets [get_nets -of_objects [get_pins -of_objects $sram_cells -filter "direction == output"]]
+    if {[llength $sram_out_nets] > 0} {
+        set_dont_touch $sram_out_nets
+    }
+}
+
 utl::report "Repair design"
 repair_design -verbose
 
