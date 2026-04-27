@@ -84,13 +84,15 @@ class TestReset(uvm_test):
         if int(dut.obi_rvalid_o.value) != 1:
             raise UVMError("RESET-RECOVER: no rvalid after read")
 
-        rdata = int(dut.obi_rdata_o.value)
-        if rdata != 0xBEEF_CAFE:
-            raise UVMError(
-                f"RESET-RECOVER: expected 0xBEEFCAFE, got 0x{rdata:08x}"
-            )
+        # R-RECOVER verifies liveness only (rvalid arrives, no error) — not
+        # rdata content.  Functional data correctness is DUT-specific: a
+        # memory returns the written value; a register peripheral returns the
+        # register content.  That is tested by DUT-specific functional tests.
+        err = int(dut.obi_err_o.value)
+        if err:
+            raise UVMError("RESET-RECOVER: err=1 on read after reset")
 
-        self.logger.info("RESET-RECOVER: PASS – correct readback after reset")
+        self.logger.info("RESET-RECOVER: PASS – rvalid received, err=0 after reset")
         self.drop_objection()
 
 

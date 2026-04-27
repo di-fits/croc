@@ -1,0 +1,28 @@
+# CLINT DUT — source list and test selection
+#
+# Uses fits/if/obi_pkg.sv (not rtl/obi/obi_pkg.sv) because clint.sv is fully
+# parameterised by type — it has no direct `import obi_pkg::*` — so the
+# standalone package is sufficient and avoids a duplicate-package conflict with
+# any downstream user of rtl/obi/obi_pkg.sv.
+#
+# ALL_TESTS is derived at Makefile-parse time by evaluating the OBI feature
+# model (spec/obi_features.yaml) against this DUT's config (config.yaml).
+# is_memory=false in config.yaml automatically excludes functional tests that
+# require memory-echo semantics (write_read, byte_enable, be_full, ordering,
+# addr_align).
+
+VERILOG_SOURCES := \
+    $(FITS_DIR)/if/obi_pkg.sv          \
+    $(RTL)/clint/clint_reg_pkg.sv      \
+    $(RTL)/common_cells/sync.sv        \
+    $(RTL)/clint/clint.sv              \
+    $(FITS_DIR)/duts/clint/dut_top.sv
+
+# obi/typedef.svh — macros used by dut_top.sv to generate OBI struct types.
+COMPILE_ARGS += -I$(RTL)/obi/include
+
+# Derive test list from feature model + DUT config
+ALL_TESTS := $(shell python3 $(FITS_DIR)vip/obi_cfg.py \
+    --config   $(FITS_DIR)duts/clint/config.yaml \
+    --features $(FITS_DIR)spec/obi_features.yaml \
+    --list-tests)

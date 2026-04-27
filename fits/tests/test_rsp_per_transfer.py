@@ -31,9 +31,10 @@ class MultiWriteSeq(uvm_sequence):
             item = ObiSeqItem.write(addr=i * 4, data=0xA000_0000 + i)
             await self.start_item(item)
             await self.finish_item(item)
-            # item.err is populated by driver; check inline
-            if item.err:
-                raise UVMError(f"RSP-PER-TRANSFER: err=1 on transaction {i}")
+            # err is not checked here: R-5/rsp-per-transfer only verifies that
+            # each accepted A-channel transfer produces exactly one rvalid.
+            # Whether err=0 or err=1 is a functional property of the DUT, not
+            # a protocol requirement tested here.
 
 
 class TestRspPerTransfer(BaseTest):

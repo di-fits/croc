@@ -1,0 +1,25 @@
+# SRAM DUT — OBI configuration instance
+# Validated against fits/spec/obi_features.yaml at simulation start.
+
+dut: sram
+description: "OBI SRAM shim + tc_sram_impl, 512 words, 1-cycle latency"
+
+obi:
+  UseRReady:  false   # rready tied to 1'b1 inside DUT; manager never backpressures
+  CombGnt:    false   # gnt = sram_gnt = 1'b1 (constant); R-22 applies
+  DataWidth:  32
+  AddrWidth:  32
+  IdWidth:    1       # aid/rid are 1-bit; valid values 0 and 1
+  BeFull:     true    # R-8: all be values valid (no contiguity restriction)
+  Integrity:  false
+  HasAExt:    false
+  AuserWidth: 0
+  WuserWidth: 0
+  RuserWidth: 0
+  MidWidth:   0
+  AchkWidth:  0
+  RchkWidth:  0
+
+capabilities:
+  is_memory:  true    # rdata echoes last written value; scoreboard and functional tests apply
+  multi_link: false

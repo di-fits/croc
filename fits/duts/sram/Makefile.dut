@@ -1,0 +1,27 @@
+# SRAM DUT — source list and test selection
+#
+# Uses rtl/obi/obi_pkg.sv (not fits/if/obi_pkg.sv) because obi_sram_shim.sv
+# has a direct `import obi_pkg::*` dependency on the upstream package.
+# Compiling both in the same simulation would cause a duplicate-package error.
+#
+# ALL_TESTS is derived at Makefile-parse time by evaluating the OBI feature
+# model (spec/obi_features.yaml) against this DUT's config (config.yaml).
+# Add or change tests by updating config.yaml or obi_features.yaml — no
+# manual list maintenance needed.
+
+VERILOG_SOURCES := \
+    $(RTL)/common_cells/cf_math_pkg.sv        \
+    $(RTL)/obi/obi_pkg.sv                     \
+    $(RTL)/obi/obi_sram_shim.sv               \
+    $(RTL)/tech_cells_generic/tc_sram.sv      \
+    $(RTL)/tech_cells_generic/tc_sram_impl.sv \
+    $(FITS_DIR)/duts/sram/dut_top.sv
+
+# obi/typedef.svh lives in rtl/obi/include/
+COMPILE_ARGS += -I$(RTL)/obi/include
+
+# Derive test list from feature model + DUT config
+ALL_TESTS := $(shell python3 $(FITS_DIR)vip/obi_cfg.py \
+    --config   $(FITS_DIR)duts/sram/config.yaml \
+    --features $(FITS_DIR)spec/obi_features.yaml \
+    --list-tests)

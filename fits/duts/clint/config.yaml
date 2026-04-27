@@ -1,0 +1,31 @@
+# CLINT DUT — OBI configuration instance
+# Validated against fits/spec/obi_features.yaml at simulation start.
+
+dut: clint
+description: "OBI CLINT machine timer / software interrupt controller"
+
+obi:
+  UseRReady:  false   # rready tied to 1'b1 inside DUT
+  CombGnt:    false   # gnt = 1'b1 constant; R-22 applies
+  DataWidth:  32
+  AddrWidth:  32
+  IdWidth:    1       # aid/rid are 1-bit
+  BeFull:     true    # R-8 applies; CLINT ignores be for register accesses
+  Integrity:  false
+  HasAExt:    false
+  AuserWidth: 0
+  WuserWidth: 0
+  RuserWidth: 0
+  MidWidth:   0
+  AchkWidth:  0
+  RchkWidth:  0
+
+capabilities:
+  is_memory:  false   # register-mapped peripheral; rdata != write echo
+  multi_link: false
+
+# Non-OBI ports driven to safe values by base_test.py before reset.
+# rtc_i=0: keeps mtime counter frozen during protocol tests so register
+# state remains stable and predictable.
+extra_port_init:
+  rtc_i: 0

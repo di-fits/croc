@@ -1,0 +1,367 @@
+# OBI v1.6.0 Feature Model
+# ===========================================================================
+# Machine-readable description of all OBI configuration parameters, the
+# signals they gate, inter-parameter constraints, and the applicability
+# conditions for every numbered protocol requirement.
+#
+# Consumed by:
+#   vip/obi_cfg.py         — loads + validates DUT config instances
+#   ObiProtocolChecker     — enables/disables checks per requirement
+#   ObiDriver              — enables optional signal driving (rready, reqpar)
+#   Makefile (via CLI)     — derives ALL_TESTS list for each DUT
+#   Coverage reports       — auto-generates covered/N/A/gap tables
+#
+# Source: OBI Interface Specification v1.6.0
+
+version: "1.6.0"
+
+# ---------------------------------------------------------------------------
+# Parameters — OBI interface configuration knobs
+# ---------------------------------------------------------------------------
+parameters:
+  UseRReady:
+    type: bool
+    default: false
+    description: "Enable rready handshake on R-channel (§3.3.2 R-4)"
+
+  CombGnt:
+    type: bool
+    default: false
+    description: "Allow gnt to combinatorially depend on req (§3.5 R-22/R-23)"
+
+  DataWidth:
+    type: int
+    default: 32
+    valid: [32, 64]
+    description: "Data bus width in bits"
+
+  AddrWidth:
+    type: int
+    default: 32
+    min: 1
+    description: "Address bus width in bits"
+
+  IdWidth:
+    type: int
+    default: 0
+    min: 0
+    description: "Width of aid/rid transaction identifiers; 0 = no IDs present"
+
+  BeFull:
+    type: bool
+    default: false
+    description: "Full byte-enable flexibility — no be value restrictions (§3.4.1 R-8)"
+
+  Integrity:
+    type: bool
+    default: false
+    description: "Enable interface integrity signals reqpar/gntpar/rvalidpar/rreadypar (§3.4.10)"
+
+  HasAExt:
+    type: bool
+    default: false
+    description: "Enable A-extension: atop and exokay signals for atomic transactions (§3.4.8)"
+
+  AuserWidth:
+    type: int
+    default: 0
+    min: 0
+    description: "Width of auser/wuser/ruser address-phase user signals"
+
+  WuserWidth:
+    type: int
+    default: 0
+    min: 0
+    description: "Width of wuser signal (write-phase user data)"
+
+  RuserWidth:
+    type: int
+    default: 0
+    min: 0
+    description: "Width of ruser signal (response-phase user data)"
+
+  MidWidth:
+    type: int
+    default: 0
+    min: 0
+    description: "Width of mid (manager identifier) signal"
+
+  AchkWidth:
+    type: int
+    default: 0
+    min: 0
+    description: "Width of achk address-phase checksum signal"
+
+  RchkWidth:
+    type: int
+    default: 0
+    min: 0
+    description: "Width of rchk response-phase checksum signal"
+
+# ---------------------------------------------------------------------------
+# Inter-parameter constraints
+# Every entry is evaluated against the DUT config instance.  A violated
+# constraint aborts the run with a descriptive error before simulation starts.
+# ---------------------------------------------------------------------------
+constraints:
+  - if: "AchkWidth > 0"
+    requires: "Integrity"
+    reason: "achk is an integrity signal (§3.4.10); Integrity must be true when AchkWidth>0"
+
+  - if: "RchkWidth > 0"
+    requires: "Integrity"
+    reason: "rchk is an integrity signal (§3.4.10); Integrity must be true when RchkWidth>0"
+
+  - if: "HasAExt"
+    requires: "IdWidth >= 1"
+    reason: "R-11.6: aid required for atomic transaction routing; IdWidth must be >= 1 when HasAExt"
+
+# ---------------------------------------------------------------------------
+# Conditional signal presence
+# present_when is a Python expression evaluated against the parameter context.
+# ---------------------------------------------------------------------------
+signals:
+  rready:    {present_when: "UseRReady",               description: "R-channel ready (backpressure)"}
+  auser:     {present_when: "AuserWidth > 0",          description: "Address-phase user signals"}
+  wuser:     {present_when: "AuserWidth > 0",          description: "Write-phase user signals (keyed on AuserWidth per spec)"}
+  ruser:     {present_when: "AuserWidth > 0",          description: "Response-phase user signals"}
+  mid:       {present_when: "MidWidth > 0",            description: "Manager identifier"}
+  atop:      {present_when: "HasAExt",                 description: "Atomic operation encoding"}
+  exokay:    {present_when: "HasAExt",                 description: "Exclusive transaction OK"}
+  reqpar:    {present_when: "Integrity",               description: "Parity bit for req"}
+  gntpar:    {present_when: "Integrity",               description: "Parity bit for gnt"}
+  rvalidpar: {present_when: "Integrity",               description: "Parity bit for rvalid"}
+  rreadypar: {present_when: "Integrity and UseRReady", description: "Parity bit for rready"}
+  achk:      {present_when: "AchkWidth > 0",           description: "Address-phase checksum"}
+  rchk:      {present_when: "RchkWidth > 0",           description: "Response-phase checksum"}
+
+# ---------------------------------------------------------------------------
+# Requirements
+#
+# applies_when : Python expression evaluated against OBI parameters.
+#                "always" is a built-in constant (True).
+# tests        : list of test module suffixes (tests/test_<suffix>.py).
+#                Each entry is either:
+#                  - a string  → always included when the requirement applies
+#                  - a dict    → {name: ..., requires_capability: ...}
+#                                included only when the named DUT capability
+#                                is also true (e.g. is_memory)
+# checker      : true when ObiProtocolChecker verifies this requirement
+#                cycle-accurately in the background for every test.
+# note         : human-readable explanation for structurally-guaranteed or
+#                non-dynamically-testable requirements.
+# ---------------------------------------------------------------------------
+requirements:
+  R-2.1:
+    description: "req=0 during reset assertion (rst_ni=0)"
+    applies_when: always
+    checker: true
+    tests: [reset]
+
+  R-2.2:
+    description: "rvalid=0 during reset assertion (rst_ni=0)"
+    applies_when: always
+    checker: true
+    tests: [reset]
+
+  R-3:
+    description: "A-channel two-way handshake (req+gnt) liveness"
+    applies_when: always
+    tests: [handshake]
+
+  R-3.1.1:
+    description: "A-channel signals stable during address phase (req=1 until req&gnt=1)"
+    applies_when: always
+    checker: true
+
+  R-3.1.2:
+    description: "Manager shall not de-assert req before gnt (no retraction)"
+    applies_when: always
+    checker: true
+
+  R-4.1:
+    description: "Subordinate asserts rvalid to indicate valid response"
+    applies_when: always
+    checker: true
+    tests: [r_channel, rsp_per_transfer]
+
+  R-4.1.1:
+    description: "Response phase signals stable while rvalid=1 and rready=0"
+    applies_when: "UseRReady"
+    checker: true
+    tests: [rready]
+
+  R-4.1.2:
+    description: "Subordinate shall not de-assert rvalid before rready=1"
+    applies_when: always
+    checker: true
+    tests: [r_channel]
+
+  R-4.1.3:
+    description: "rdata validity implied only for read transactions (undefined on writes)"
+    applies_when: always
+    checker: true
+
+  R-5:
+    description: "Response phase shall not start before address phase completes (rvalid=0 when req&gnt=1)"
+    applies_when: always
+    checker: true
+    tests: [rsp_per_transfer, r_channel]
+
+  R-6:
+    description: "Response phase transfers in same order as corresponding address phase transfers"
+    applies_when: always
+    checker: true
+    tests:
+      - name: ordering
+        requires_capability: is_memory
+
+  R-7:
+    description: "be must have at least 1 bit set and 1-bits must be contiguous (BeFull=false)"
+    applies_when: "not BeFull"
+    checker: true
+    tests: [be_strict]
+
+  R-7.1:
+    description: "be[N] is byte enable for data[(N*8)+7:(N*8)+0] (BeFull=false)"
+    applies_when: "not BeFull"
+    tests:
+      - name: be_strict
+        requires_capability: is_memory
+
+  R-8:
+    description: "No be value restrictions — all be values valid (BeFull=true)"
+    applies_when: "BeFull"
+    tests:
+      - name: be_full
+        requires_capability: is_memory
+
+  R-8.1:
+    description: "be[N] is byte enable for data[(N*8)+7:(N*8)+0] (BeFull=true)"
+    applies_when: "BeFull"
+    tests:
+      - name: be_full
+        requires_capability: is_memory
+
+  R-9:
+    description: "addr[1:0] <= lsb(be): address consistent with byte enable"
+    applies_when: always
+    tests:
+      - name: addr_align
+        requires_capability: is_memory
+
+  R-10:
+    description: "Subordinate mirrors aid unchanged via rid for every transaction"
+    applies_when: "IdWidth >= 1"
+    checker: true
+    tests: [transaction_id]
+
+  R-11:
+    description: "atop encoding valid for atomic transactions (A-extension)"
+    applies_when: "HasAExt"
+    tests: [atomic]
+
+  R-12:
+    description: "No two outstanding transactions with same aid where at least one is atomic"
+    applies_when: "HasAExt"
+    tests: [atomic]
+
+  R-13:
+    description: "exokay/err semantics for LR/SC exclusive transactions"
+    applies_when: "HasAExt"
+    tests: [atomic]
+
+  R-14:
+    description: "reqpar = inverse of req at every rising clk edge (out of reset)"
+    applies_when: "Integrity"
+    checker: true
+    tests: [integrity]
+
+  R-15:
+    description: "gntpar = inverse of gnt at every rising clk edge (out of reset)"
+    applies_when: "Integrity"
+    checker: true
+    tests: [integrity]
+
+  R-16:
+    description: "rvalidpar = inverse of rvalid at every rising clk edge (out of reset)"
+    applies_when: "Integrity"
+    checker: true
+    tests: [integrity]
+
+  R-17:
+    description: "rreadypar = inverse of rready at every rising clk edge (out of reset)"
+    applies_when: "Integrity and UseRReady"
+    checker: true
+    tests: [integrity]
+
+  R-18:
+    description: "achk checksum covers address phase signals at req=1 edges"
+    applies_when: "AchkWidth > 0"
+    checker: true
+    tests: [integrity]
+
+  R-19:
+    description: "rchk checksum covers response phase signals at rvalid=1 edges"
+    applies_when: "RchkWidth > 0"
+    checker: true
+    tests: [integrity]
+
+  R-20:
+    description: "Atomic transactions treated as both read and write for achk/rchk"
+    applies_when: "HasAExt and (AchkWidth > 0 or RchkWidth > 0)"
+    tests: [integrity]
+
+  R-21.3:
+    description: "rvalid shall not combinatorially depend on req or rready"
+    applies_when: always
+    checker: true
+    tests: [dependencies]
+
+  R-22:
+    description: "gnt shall not combinatorially depend on OBI link inputs (CombGnt=false)"
+    applies_when: "not CombGnt"
+    checker: true
+    tests: [dependencies]
+
+  R-23:
+    description: "gnt is allowed to combinatorially depend on OBI link inputs (CombGnt=true)"
+    applies_when: "CombGnt"
+    tests: [dependencies]
+
+  R-24:
+    description: "Manager link outputs not comb-dependent on other manager link inputs"
+    applies_when: "MultiLink"
+    note: "Multi-link DUT topology required; single-link wrapper cannot exercise this"
+
+  R-25:
+    description: "Subordinate link outputs not comb-dependent on other subordinate link inputs"
+    applies_when: "MultiLink"
+    note: "Multi-link DUT topology required; single-link wrapper cannot exercise this"
+
+  R-26:
+    description: "req shall not depend on gnt for the same transaction (deadlock prevention)"
+    applies_when: always
+    note: "Manager-side constraint; guaranteed by ObiDriver construction"
+
+  R-27:
+    description: "rvalid shall not depend on rready for the same transaction"
+    applies_when: "UseRReady"
+    checker: true
+    tests: [rready]
+
+  R-28:
+    description: "Incompletely-connected OBI interfaces tied off per spec Table 1"
+    applies_when: always
+    note: "Structural constraint; verified at DUT wrapper level (dut_top.sv tie-offs)"
+
+# ---------------------------------------------------------------------------
+# Functional tests
+# These tests verify memory-echo data correctness (rdata == last written value)
+# rather than OBI protocol compliance.  They are only meaningful for DUTs
+# with is_memory=true capability.
+# ---------------------------------------------------------------------------
+functional:
+  description: "Functional correctness tests — require memory-echo DUT semantics"
+  requires_capability: is_memory
+  tests: [write_read, byte_enable]

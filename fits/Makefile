@@ -1,44 +1,61 @@
-# OBI–SRAM integration compliance suite
-# Uses cocotb + pyuvm on top of Verilator (default) or icarus.
+# FITS OBI Conformance Suite
+# ============================================================================
+#
+# Supports multiple DUTs via the DUT= variable.  Each DUT has a subdirectory
+# under fits/duts/ that provides a Makefile.dut fragment defining:
+#
+#   VERILOG_SOURCES  — ordered list of SV files (packages first)
+#   COMPILE_ARGS     — additional compile flags (include paths etc.)
+#   ALL_TESTS        — list of test module suffixes to run
 #
 # Quick start:
-#   make deps          – install Python dependencies
-#   make               – run all compliance tests
-#   make TEST=test_r3_handshake  – run one test
-#   make SIM=icarus    – use Icarus Verilog instead
-#   make WAVES=1       – generate FST waveform (Verilator only)
+#   make                        — run SRAM compliance suite (default)
+#   make DUT=sram               — same
+#   make DUT=clint              — run CLINT OBI protocol compliance suite
+#   make DUT=sram TEST=reset    — run a single test against SRAM
+#   make DUT=clint SIM=icarus   — use Icarus instead of Verilator
+#   make DUT=sram WAVES=1       — generate FST waveform (Verilator only)
+#
+# Adding a new IP:
+#   1. Create fits/duts/<name>/dut_top.sv  — flat-port OBI wrapper for the IP
+#   2. Create fits/duts/<name>/Makefile.dut — set VERILOG_SOURCES and ALL_TESTS
+#   3. Run: make DUT=<name>
+#   If the IP has custom OBI timing or extra ports, create a DUT-specific base
+#   test in fits/duts/<name>/tests/ and override BaseTest.ENV_CLASS as needed.
 
-# --------------------------------------------------------------------------
-# Simulator selection
-# --------------------------------------------------------------------------
-SIM            ?= verilator
-TOPLEVEL_LANG   = verilog
-TOPLEVEL        = dut_top
+# ============================================================================
+# DUT selection (default: sram)
+# ============================================================================
+DUT ?= sram
 
-# --------------------------------------------------------------------------
-# Paths
-# --------------------------------------------------------------------------
+# ============================================================================
+# Common paths
+# ============================================================================
 FITS_DIR  := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 REPO_ROOT := $(abspath $(FITS_DIR)/..)
 RTL       := $(REPO_ROOT)/rtl
 
-# --------------------------------------------------------------------------
-# RTL source list (order matters: packages before modules)
-# --------------------------------------------------------------------------
-VERILOG_SOURCES := \
-    $(RTL)/common_cells/cf_math_pkg.sv    \
-    $(RTL)/obi/obi_pkg.sv                 \
-    $(RTL)/obi/obi_sram_shim.sv           \
-    $(RTL)/tech_cells_generic/tc_sram.sv  \
-    $(RTL)/tech_cells_generic/tc_sram_impl.sv \
-    $(FITS_DIR)/tb/dut_top.sv
+# ============================================================================
+# Simulator
+# ============================================================================
+SIM           ?= verilator
+TOPLEVEL_LANG  = verilog
+TOPLEVEL       = dut_top
 
-# --------------------------------------------------------------------------
-# Compile flags
-# --------------------------------------------------------------------------
-# Include path for `obi/typedef.svh`
-COMPILE_ARGS += -I$(RTL)/obi/include
+# ============================================================================
+# Per-DUT artifact isolation
+# ============================================================================
+SIM_BUILD              ?= sim_build_$(DUT)
+export COCOTB_RESULTS_FILE ?= results_$(DUT).xml
 
+# ============================================================================
+# Load DUT-specific VERILOG_SOURCES, COMPILE_ARGS, ALL_TESTS
+# ============================================================================
+include $(FITS_DIR)duts/$(DUT)/Makefile.dut
+
+# ============================================================================
+# Common compile flags (applied after DUT-specific flags)
+# ============================================================================
 ifeq ($(SIM),verilator)
     COMPILE_ARGS += -Wno-WIDTHTRUNC -Wno-WIDTHEXPAND -Wno-UNSIGNED
     ifeq ($(WAVES),1)
@@ -50,41 +67,39 @@ ifeq ($(SIM),icarus)
     COMPILE_ARGS += -g2012
 endif
 
-# --------------------------------------------------------------------------
-# Test selection
-# --------------------------------------------------------------------------
-# Core (existing) tests
-ALL_TESTS_CORE := handshake rsp_per_transfer write_read \
-                  byte_enable reset
-
-# New conformance tests (R1–R28 coverage)
-ALL_TESTS_NEW  := r_channel ordering addr_align \
-                  transaction_id dependencies be_full
-
-ALL_TESTS := $(ALL_TESTS_CORE) $(ALL_TESTS_NEW)
-
+# ============================================================================
+# Test module selection
+# ============================================================================
 comma := ,
 
 ifdef TEST
-    MODULE := tests.test_$(TEST)
+    # Run a single test: make TEST=reset  (or TEST=test_reset — both work)
+    TEST_STEM := $(patsubst test_%,%,$(TEST))
+    COCOTB_TEST_MODULES := tests.test_$(TEST_STEM)
 else
-    MODULE := $(shell echo $(addprefix tests.test_,$(ALL_TESTS)) | tr ' ' ',')
+    COCOTB_TEST_MODULES := $(shell echo $(addprefix tests.test_,$(ALL_TESTS)) | tr ' ' ',')
 endif
 
-# --------------------------------------------------------------------------
-# Python path: add fits/ root so `import vip.*` and `import tests.*` resolve
-# --------------------------------------------------------------------------
+# ============================================================================
+# OBI feature model — paths exported so VIP components can find them
+# ============================================================================
+export OBI_DUT_CONFIG    := $(FITS_DIR)duts/$(DUT)/config.yaml
+export OBI_FEATURES_PATH := $(FITS_DIR)spec/obi_features.yaml
+
+# ============================================================================
+# Python path: fits/ root so `import vip.*`, `import tests.*` resolve
+# ============================================================================
 export PYTHONPATH := $(FITS_DIR):$(PYTHONPATH)
 
-# --------------------------------------------------------------------------
+# ============================================================================
 # cocotb standard makefile
-# --------------------------------------------------------------------------
+# ============================================================================
 include $(shell cocotb-config --makefiles)/Makefile.sim
 
-# --------------------------------------------------------------------------
+# ============================================================================
 # Convenience targets
-# --------------------------------------------------------------------------
-.PHONY: deps clean-all waves
+# ============================================================================
+.PHONY: deps clean-all waves list-duts
 
 deps:
 	pip install -r $(FITS_DIR)/requirements.txt
@@ -93,7 +108,11 @@ waves: WAVES=1
 waves: all
 
 clean-all: clean
-	rm -rf sim_build __pycache__ results.xml *.fst dump.fst
+	rm -rf sim_build_$(DUT) __pycache__ results_$(DUT).xml *.fst dump.fst
 
-# Run a single named test, e.g.: make run TEST=test_reset
-run: all
+clean-all-duts:
+	rm -rf sim_build_* results_*.xml __pycache__ *.fst dump.fst
+
+list-duts:
+	@echo "Available DUTs:"
+	@ls $(FITS_DIR)duts/ | sed 's/^/  /'
