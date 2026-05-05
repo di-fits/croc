@@ -10,366 +10,16 @@ related: []
 
 # OBI Interface Specification
 
-Point-to-point manager/subordinate bus protocol with A (address) and R (response) channels, handshake via req/gnt and rvalid/rready. Parametric widths for data, address, user signals, and optional integrity extensions.
+Point-to-point manager/subordinate bus protocol with A (address) and R (response) channels, handshake via `req`/`gnt` and `rvalid`/`rready`.
+Parametric widths for data, address, user signals, and optional integrity extensions.
 
 ## Port Specification (Structure)
 
-YAML spec shows the formalized port structure with additional semantics used in point-to-point OBI links.
-Note that this list differs slightly from the used OBI port names in RI5CY and CV32E40P (as in these CPUs the OBI port names are prefixed with instr*or data* (to differentiate the instruction and data side bus interfaces) and postfixed with \_i or \_o (to indicate the port direction)).
-Furthermore, RI5CY and CV32E40P do not support the err, auser, wuser, atop, memtype, prot, dbg, ruser, aid, mid, rid, reqpar, gntpar, rvalidpar, rreadypar, achk, rchk extensions nor the rready handshake signal.
+[The OBI YAML spec](./obi.yaml) shows the formalized port structure with additional semantics used in point-to-point OBI links.
+Note that this list differs slightly from the used OBI port names in RI5CY and CV32E40P (as in these CPUs the OBI port names are prefixed with `instr_` or `data_` (to differentiate the instruction and data side bus interfaces) and postfixed with `_i` or `_o` (to indicate the port direction)).
+Furthermore, RI5CY and CV32E40P do not support the `err`, `auser`, `wuser`, `atop`, `memtype`, `prot`, `dbg`, ruser, aid, mid, rid, reqpar, gntpar, rvalidpar, rreadypar, achk, rchk extensions nor the rready handshake signal.
 Additions to the RI5CY bus interface are highlighted in green.
-Furthermore, non-used signals are omitted from these RISC-V cores (e.g. we, be, and wdata on the instruction interface).
-
-```YAML
-# Table 1
-revision: v1.6.0
-source: https://github.com/openhwgroup/obi/blob/main/OBI-v1.6.0.pdf
-
-constraints:
-  endianness:
-    value: little
-    note: "The OBI protocol is defined only for little-endian systems."
-
-parameters:
-  COMB_GNT:
-    default: False
-    comment: "Defines whether gnt is allowed to combinatorially depend on OBI inputs."
-  AUSER_WIDTH:
-    default: 0
-    comment: "Width of the auser signal. RI5CY, Ibex, CV32E40P do not have the auser
-      signal."
-  WUSER_WIDTH:
-    default: 0
-    comment: "Width of the wuser signal. RI5CY, Ibex, CV32E40P do not have the wuser
-      signal."
-  RUSER_WIDTH:
-    default: 0
-    comment: "Width of the ruser signal. RI5CY, Ibex, CV32E40P do not have the ruser
-      signal."
-  ADDR_WIDTH:
-    default: 32
-    comment: "Width of the addr signal."
-  DATA_WIDTH:
-    default: 32
-    comment: "Width of the rdata and wdata signals. be width is DATA_WIDTH / 8.
-      Valid DATA_WIDTH settings are 32 and 64."
-  ID_WIDTH:
-    default: 0
-    comment: "Width of the aid and rid signals."
-  MID_WIDTH:
-    default: 0
-    comment: "Width of the mid signal."
-  ACHK_WIDTH:
-    default: 0
-    comment: "Width of the achk signal."
-  RCHK_WIDTH:
-    default: 0
-    comment: "Width of the rchk signal."
-  INTEGRITY:
-    default: 0
-    comment: "Defines whether interface integrity signals are present."
-  BE_FULL:
-    default: 0
-    comment: "Defines whether full be flexibility is allowed."
-
-features:
-  HAS_A_EXT:
-    description: "Only present on cores that (optionally) support the A extension."
-  HAS_IF_INTEGRITY:
-    description: "Only present on cores that (optionally) support interface
-      integrity. rreadypar can be omitted if rready is omitted."
-
-ports:
-  global:
-    clk:
-      src: clock_source
-      dst: all
-      width: 1
-      description: "The bus clock times all bus transfers. All signal timings are
-        related to the rising edge of clk."
-    reset_n:
-      src: reset_controller
-      dst: all
-      width: 1
-      description: "The bus reset signal is active LOW and resets the system and the
-        bus. This is the only active LOW signal."
-  a_channel:
-    req:
-      src: manager
-      dst: subordinate
-      width: 1
-      description: "Address transfer request. req=1 signals the availability of valid
-        address phase signals."
-    gnt:
-      src: subordinate
-      dst: manager
-      width: 1
-      description: "Grant. Ready to accept address transfer. Address transfer is
-        accepted on rising clk with req=1 and gnt=1."
-    addr:
-      src: manager
-      dst: subordinate
-      width: ADDR_WIDTH
-      description: "Address"
-    we:
-      src: manager
-      dst: subordinate
-      width: 1
-      description: "Write Enable, high for writes, low for reads."
-      tieoff:
-        default: "1’b0"
-        description: "Read-only"
-    be:
-      src: manager
-      dst: subordinate
-      width: "DATA_WIDTH / 8"
-      description: "Byte Enable. Is set for the bytes to write/read."
-      tieoff:
-        default: "{(DATA_WIDTH / 8){1'b1}}"
-        description: "All byte lanes enabled"
-    wdata:
-      src: manager
-      dst: subordinate
-      width: DATA_WIDTH
-      description: "Write data. Only valid for write transactions. Undefined for read
-        transactions."
-      tieoff:
-        default: "'b0"
-        description: "Write data ignored"
-    auser:
-      src: manager
-      dst: subordinate
-      width: AUSER_WIDTH
-      description: "Address Phase User signals. Valid for both read and write transactions."
-      optional: true
-      present_when: "AUSER_WIDTH > 0"
-      note: "The semantics of these signals is implementation defined. New signals not
-        present on RI5CY, Ibex, or CV32E40P. The tie-off values as specified in
-        section 3.7 shall be assumed if signals are not present."
-      tieoff:
-        default: "'b0"
-        description: "All bits 0"
-    wuser:
-      src: manager
-      dst: subordinate
-      width: WUSER_WIDTH
-      description: "Additional Address Phase User signals. Only valid for write
-        transactions. Undefined for read transactions."
-      optional: true
-      present_when: "AUSER_WIDTH > 0"
-      note: "The semantics of these signals is implementation defined. New signals not
-        present on RI5CY, Ibex, or CV32E40P. The tie-off values as specified in
-        section 3.7 shall be assumed if signals are not present."
-      tieoff:
-        default: "'b0"
-        description: "All bits 0"
-    aid:
-      src: manager
-      dst: subordinate
-      width: 1
-      description: "Address Phase transaction identifier."
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-      tieoff:
-        default: "'b0"
-        description: "All bits 0"
-    atop:
-      src: manager
-      dst: subordinate
-      width: 6
-      description: "Atomic Operation."
-      optional: true
-      present_when: HAS_A_EXT
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-      tieoff:
-        default: "'b0"
-        description: "All bits 0 (no atomic/exclusive transaction)"
-    memtype:
-      src: manager
-      dst: subordinate
-      width: 2
-      description: "Memory type attributes."
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-      optional: true
-      tieoff:
-        default: "2'b0"
-        description: "Non-bufferable, non-cacheable"
-    mid:
-      src: manager
-      dst: subordinate
-      width: MID_WIDTH
-      description: "Manager ID."
-      optional: true
-      present_when: "MID_WIDTH > 0"
-      note: "The semantics of this signals is implementation defined. New signals not
-        present on RI5CY, Ibex, or CV32E40P. The tie-off values as specified in
-        section 3.7 shall be assumed if signals are not present."
-      tieoff:
-        default: "'b0"
-        description: "All bits 0"
-    prot:
-      src: manager
-      dst: subordinate
-      width: 3
-      description: "Protection attributes."
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-      optional: true
-      tieoff:
-        default: "3'b111"
-        description: "Data access, Machine mode"
-    dbg:
-      src: manager
-      dst: subordinate
-      width: 1
-      description: "Debug access."
-      optional: true
-      tieoff:
-        default: "1'b0"
-        description: "Non debug access"
-    reqpar:
-      src: manager
-      dst: subordinate
-      width: 1
-      description: "Parity bit for req signal (odd parity)."
-      optional: true
-      present_when: HAS_IF_INTEGRITY
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-    gntpar:
-      src: subordinate
-      dst: manager
-      width: 1
-      description: "Parity bit for gnt signal (odd parity)."
-      optional: true
-      present_when: OBI_HAS_IF_INTEGRITY
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-    achk:
-      src: manager
-      dst: subordinate
-      width: ACHK_WIDTH
-      description: "Checksum for address phase signals (except achk itself)."
-      optional: true
-      present_when: OBI_HAS_IF_INTEGRITY
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-  r_channel:
-    rvalid:
-      src: subordinate
-      dst: manager
-      width: 1
-      description: "Response transfer request. rvalid=1 signals the availability of
-        valid response phase signals. Used for both reads and writes."
-    rready:
-      src: manager
-      dst: subordinate
-      width: 1
-      description: "Ready to accept response transfer. Response transfer is accepted
-        on rising clk with rvalid=1 and rready=1."
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-      tieoff:
-        default: "1'b1"
-        description: "RI5CY, Ibex, and CV32E40P do not have an rready signal. They are
-          always ready to accept the response transfer for any granted
-          transaction they issued."
-    rdata:
-      src: subordinate
-      dst: manager
-      width: DATA_WIDTH
-      description: "Read data. Only valid for read transactions. Undefined for write
-        transactions."
-      tieoff:
-        default: "'0"
-        description: "All bits 0 (this tie off is for write-only OBI ports)"
-    err:
-      src: subordinate
-      dst: manager
-      width: 1
-      description: "Error."
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-      tieoff:
-        default: "1'b0"
-        description: "No error"
-    ruser:
-      src: subordinate
-      dst: manager
-      width: AUSER_WIDTH
-      description: "Response phase User signals. Only valid for read transactions.
-        Undefined for write transactions."
-      optional: true
-      present_when: "AUSER_WIDTH > 0"
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-      tieoff:
-        default: "'b0"
-        description: "All bits 0"
-    rid:
-      src: subordinate
-      dst: manager
-      width: ID_WIDTH
-      description: "Response Phase transaction identifier."
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-    exokay:
-      src: subordinate
-      dst: manager
-      width: 1
-      description: "Exclusive transaction okay."
-      optional: true
-      present_when: HAS_A_EXT
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-      tieoff:
-        default: "1'b0"
-        description: "Cause exclusive transaction failure"
-    rvalidpar:
-      src: subordinate
-      dst: manager
-      width: 1
-      description: "Parity bit for rvalid signal (odd parity)."
-      optional: true
-      present_when: HAS_IF_INTEGRITY
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-    rreadypar:
-      src: manager
-      dst: subordinate
-      width: 1
-      description: "Parity bit for rready signal (odd parity)."
-      optional: true
-      present_when: HAS_IF_INTEGRITY
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-    rchk:
-      src: subordinate
-      dst: manager
-      width: RCHK_WIDTH
-      description: "Checksum for address phase signals (except rchk itself)."
-      optional: true
-      present_when: HAS_IF_INTEGRITY
-      note: "New signals not present on RI5CY, Ibex, or CV32E40P. The tie-off values
-        as specified in section 3.7 shall be assumed if signals are not
-        present."
-```
+Furthermore, non-used signals are omitted from these RISC-V cores (e.g. `we`, `be`, and `wdata` on the instruction interface).
 
 ## Protocol Specification (Behavior)
 
@@ -390,7 +40,7 @@ An OBI transaction consists of two transfers:
 
 The address phase transfer is as follows:
 
-- The manager indicates the validity of its address phase signals (i.e. addr, wdata, we, be, auser, aid, mid, wuser, prot, memtype, dbg, atop, achk) by settings its request (req) high.
+- The manager indicates the validity of its address phase signals (i.e. addr, wdata, we, be, `auser`, aid, mid, `wuser`, `prot`, `memtype`, `dbg`, atop, achk) by settings its request (req) high.
 - The subordinate indicates its readiness to accept the address phase signals by setting grant (gnt) high.
 - The address phase of a transaction starts in the cycle in which req goes high and completes on the rising clk edge when both req and gnt are high.
 
@@ -398,7 +48,7 @@ The address phase transfer is as follows:
 
 The response phase transfer is as follows:
 
-- After a granted request (in the A channel), the subordinate indicates the validity of its response phase signals (i.e. rdata, err, ruser, rid, exokay, rchk) by setting rvalid high.
+- After a granted request (in the A channel), the subordinate indicates the validity of its response phase signals (i.e. rdata, `err`, ruser, rid, exokay, rchk) by setting rvalid high.
 - The manager indicates its readiness to accept the response phase signals by setting rready high.
 - The response phase of a transaction starts in the cycle in which rvalid goes high and completes on the rising clk edge when both rvalid and rready are high.
 
@@ -408,10 +58,10 @@ The following definitions will be used in the remainder of this document:
 
 - Address phase signals
 
-  The signals from manager to subordinate of which the validity is controlled by req (and gnt): addr, wdata, we, be, auser, wuser, aid, mid, prot, memtype, dbg, atop, achk.
+  The signals from manager to subordinate of which the validity is controlled by req (and gnt): addr, wdata, we, be, `auser`, `wuser`, aid, mid, `prot`, `memtype`, `dbg`, atop, achk.
   The value of the address phase signals is undefined outside the address phase.
 
-  > In figures addr is often used as a representative of the address phase signals. Timing and validity of addr, wdata, we, be, auser, wuser, aid, mid, prot, memtype, dbg, atop, achk are equal.
+  > In figures addr is often used as a representative of the address phase signals. Timing and validity of addr, wdata, we, be, `auser`, `wuser`, aid, mid, `prot`, `memtype`, `dbg`, atop, achk are equal.
 
 - Response phase signals
 
@@ -513,7 +163,7 @@ The manager shall assert req to indicate the validity of the address phase signa
 **R-3.1.1**:
 The manager shall keep its address phase signals stable during the address phase.
 
-> This requirement does not apply to undefined signals, i.e. the values of wdata and wuser are not required to be kept stable during the address phase of a read transaction. The value of the Byte Enable (be) signal does not affect the stability requirement of any signal.
+> This requirement does not apply to undefined signals, i.e. the values of wdata and `wuser` are not required to be kept stable during the address phase of a read transaction. The value of the Byte Enable (be) signal does not affect the stability requirement of any signal.
 
 **R-3.1.2**:
 The manager shall not de-assert (retract) req until after the last cycle of the address phase.
@@ -630,7 +280,7 @@ The manager identifier (`mid`) is intended to be used by subordinates to identif
 There is no requirement that all transactions from the same manager use the same identifier (although this would be the typical behavior) nor that manager identifiers used by different managers are unique (although typically they would be unique).
 The semantics of this signal is implementation defined.
 
-#### 3.4.5 prot
+#### 3.4.5 `prot`
 
 The `prot` signal is used to specify additional protection attributes for a transaction.
 The `prot` signal is an optional signal.
@@ -644,16 +294,16 @@ Bits:
   - Usage: User/Application (`2’b00`), Supervisor (`2’b01`), Reserved (`2’b10`), Machine (`2’b11`)
   - Comment: This matches the privilege levels.
 
-> The prot signal is expected to be extended with the following information in the future:
+> The `prot` signal is expected to be extended with the following information in the future:
 >
 > - Trust status of the requesting instruction.
 > - Trust status of the memory access.
 > - Trusted domain identification.
 
-#### 3.4.6 memtype
+#### 3.4.6 `memtype`
 
-The memtype signal is used to specify additional memory attributes for a transaction.
-The memtype signal is an optional signal.
+The `memtype` signal is used to specify additional memory attributes for a transaction.
+The `memtype` signal is an optional signal.
 If it is not used, then it is recommended to tie it off.
 
 Bits:
@@ -665,7 +315,7 @@ Bits:
   - Usage: Non-cacheable (0) or Cacheable (1)
   - Comment: A manager can drive this signal based on its Physical Memory Attribution (PMA) definition.
 
-#### 3.4.7 dbg
+#### 3.4.7 `dbg`
 
 The `dbg` signal is used to specify whether the transaction is initiated (directly or indirectly) by a debugger (`dbg = 1’b1`) or not (`dbg = 1’b0`).
 The `dbg` signal is an optional signal.
@@ -706,10 +356,10 @@ The transaction associated with a LR.W shall have we = 0; the other atomic memor
 **R-11.4**:
 The address addr used in an atomic memory transaction shall be naturally aligned.
 
-> Naturally aligned means eight-byte aligned for 64-bit words (i.e. when related to *.D instructions) and four-byte aligned for 32-bit words (i.e. when related to*.W instructions).
+> Naturally aligned means eight-byte aligned for 64-bit words (i.e. when related to _.D instructions) and four-byte aligned for 32-bit words (i.e. when related to_.W instructions).
 
 **R-11.5**:
-The byte enables be used in an atomic memory transaction shall indicate a word or double-word transfer as implied by the related *.W or*.D instruction.
+The byte enables be used in an atomic memory transaction shall indicate a word or double-word transfer as implied by the related _.W or_.D instruction.
 
 **R-11.6**:
 The required initiator ID for atomic transactions shall be aid.
@@ -756,7 +406,7 @@ The exokay and err signals shall adhere to (`{err, exokay}`):
   - Usage: Reserved
   - Comment: Target shall not issue this.
 
-> The exact definition of success for a LR.W/D – SC.W/D transaction pair is platform specific (e.g. the platform needs to define the reservation set and potential requirements on other OBI signals as e.g. addr, be, prot).
+> The exact definition of success for a LR.W/D – SC.W/D transaction pair is platform specific (e.g. the platform needs to define the reservation set and potential requirements on other OBI signals as e.g. addr, be, `prot`).
 
 #### 3.4.10 reqpar, gntpar, rvalidpar, rreadypar
 
@@ -793,13 +443,13 @@ The achk signal shall provide a checksum for the other (i.e. not achk itself) ad
 The achk only needs to provide a matching checksum for the other address phase signals at rising clk edges with req = 1.
 
 **R-18.2**:
-The wdata and wuser are allowed to be excluded from the integrity scheme for read transactions in one of the following manners: [R-18.2.1, R-18.2.2].
+The wdata and `wuser` are allowed to be excluded from the integrity scheme for read transactions in one of the following manners: [R-18.2.1, R-18.2.2].
 
 **R-18.2.1**:
-The achk signal bit(s) can be specified to not depend on wdata or wuser for read transactions.
+The achk signal bit(s) can be specified to not depend on wdata or `wuser` for read transactions.
 
 **R-18.2.2**:
-The achk signal bit(s) that do depend on wdata or wuser for read transactions shall be clearly documented and shall not be required to be checked for read transactions.
+The achk signal bit(s) that do depend on wdata or `wuser` for read transactions shall be clearly documented and shall not be required to be checked for read transactions.
 
 > In contrast to version v1.2 and v1.3 of this specification on some platforms it can therefore now be the case that certain achk bits shall not be checked for read transactions at the subordinate.
 
