@@ -1,3 +1,6 @@
+# Copyright 2026 FZI Forschungszentrum Informatik
+# SPDX-License-Identifier: Apache-2.0
+
 """OBI transaction sequence item.
 
 An OBI transfer has two phases:

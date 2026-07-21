@@ -1,3 +1,6 @@
+# Copyright 2026 FZI Forschungszentrum Informatik
+# SPDX-License-Identifier: Apache-2.0
+
 """OBI Protocol Checker (passive VIP component).
 
 Runs in parallel with every test, sampling every rising clock edge.

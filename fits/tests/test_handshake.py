@@ -1,3 +1,6 @@
+# Copyright 2026 FZI Forschungszentrum Informatik
+# SPDX-License-Identifier: Apache-2.0
+
 """R-3: Two-way handshake compliance test.
 
 Requirement (OBI spec §3.1):

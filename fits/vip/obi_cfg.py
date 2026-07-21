@@ -1,3 +1,6 @@
+# Copyright 2026 FZI Forschungszentrum Informatik
+# SPDX-License-Identifier: Apache-2.0
+#
 """OBI configuration loader and feature-model evaluator.
 
 Loads a DUT config (fits/duts/<name>/config.yaml) and validates it against

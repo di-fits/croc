@@ -1,3 +1,6 @@
+# Copyright 2026 FZI Forschungszentrum Informatik
+# SPDX-License-Identifier: Apache-2.0
+
 """BeFull=1 compliance tests.
 
 Requirement covered:

@@ -1,3 +1,6 @@
+# Copyright 2026 FZI Forschungszentrum Informatik
+# SPDX-License-Identifier: Apache-2.0
+
 """OBI compliance test environments.
 
 Two environments are provided — choose the one appropriate for the DUT:

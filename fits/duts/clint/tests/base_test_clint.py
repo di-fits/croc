@@ -1,3 +1,6 @@
+# Copyright 2026 FZI Forschungszentrum Informatik
+# SPDX-License-Identifier: Apache-2.0
+
 """CLINT-specific base test (compatibility shim).
 
 With the OBI feature model, all CLINT-specific setup is now declarative

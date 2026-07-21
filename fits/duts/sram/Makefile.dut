@@ -1,3 +1,6 @@
+# Copyright 2026 FZI Forschungszentrum Informatik
+# SPDX-License-Identifier: Apache-2.0
+#
 # SRAM DUT — source list and test selection
 #
 # Uses rtl/obi/obi_pkg.sv (not fits/if/obi_pkg.sv) because obi_sram_shim.sv

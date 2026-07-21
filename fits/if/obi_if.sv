@@ -1,3 +1,6 @@
+// Copyright 2026 FZI Forschungszentrum Informatik
+// SPDX-License-Identifier: Apache-2.0
+//
 // OBI v1.6.0 SystemVerilog Interface
 //
 // Derived from fits/spec/obi.yaml (revision v1.6.0).

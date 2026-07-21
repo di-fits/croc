@@ -1,3 +1,6 @@
+# Copyright 2026 FZI Forschungszentrum Informatik
+# SPDX-License-Identifier: Apache-2.0
+
 """OBI bus monitor.
 
 Independently observes A-channel and R-channel signals.  For each completed

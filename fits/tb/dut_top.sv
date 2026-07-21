@@ -1,8 +1,8 @@
-// DEPRECATED — canonical location is now fits/duts/sram/dut_top.sv
-// This file is kept for reference only and is not compiled by any Makefile.
-//
 // Copyright 2026 FZI Forschungszentrum Informatik
 // SPDX-License-Identifier: Apache-2.0
+//
+// DEPRECATED — canonical location is now fits/duts/sram/dut_top.sv
+// This file is kept for reference only and is not compiled by any Makefile.
 //
 // DUT wrapper for OBI–SRAM compliance testing.
 //

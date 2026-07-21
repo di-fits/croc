@@ -1,3 +1,6 @@
+# Copyright 2026 FZI Forschungszentrum Informatik
+# SPDX-License-Identifier: Apache-2.0
+#
 # CLINT DUT — source list and test selection
 #
 # Uses fits/if/obi_pkg.sv (not rtl/obi/obi_pkg.sv) because clint.sv is fully

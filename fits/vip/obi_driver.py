@@ -1,3 +1,6 @@
+# Copyright 2026 FZI Forschungszentrum Informatik
+# SPDX-License-Identifier: Apache-2.0
+
 """OBI manager-side driver.
 
 Drives the A-channel, waits for gnt, then waits for the R-channel rvalid.
